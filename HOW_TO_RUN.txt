@@ -1,0 +1,224 @@
+PREDICTIVE MAINTENANCE DASHBOARD - WINDOWS RUN GUIDE
+====================================================
+
+1. Project introduction
+-----------------------
+This project is a beginner-friendly demonstration of predictive maintenance.
+It reads simulated turbofan sensor measurements, trains regression models to
+estimate Remaining Useful Life (RUL), and displays the estimates in a web
+dashboard on your computer.
+
+Important: this is an educational simulation. It is not certified for aircraft
+operation, safety decisions, or real maintenance planning. Always defer to
+qualified aviation professionals and approved procedures.
+
+2. Project objectives
+---------------------
+- Practice loading and checking a real research dataset.
+- Prepare cycle-by-cycle data and calculate engine RUL targets.
+- Create sensor trend features without using future readings.
+- Compare Linear Regression, Random Forest, and Gradient Boosting.
+- Validate by holding out complete engines, not random sensor rows.
+- Explore predictions, sensor histories, and configurable example alerts.
+
+3. Software requirements
+------------------------
+- Windows 10 or Windows 11.
+- Python 3.11 recommended. Python 3.9 or newer should work with the declared
+  package ranges, but use Python 3.11 if you are installing fresh.
+- Visual Studio Code (VS Code).
+- An internet connection for installing libraries and downloading the dataset.
+- Several hundred MB of free space for Python packages and the dataset.
+
+4. Install Python
+-----------------
+1) Visit https://www.python.org/downloads/ and download Python 3.11 for Windows.
+2) Run the installer. Check the box labelled "Add python.exe to PATH" before
+   choosing Install Now.
+3) Open a new PowerShell terminal and verify the Python launcher:
+
+   py --version
+   py -3.11 --version
+
+If `py -3.11` is not recognized, reopen PowerShell after installation. If the
+second command still fails, install Python 3.11 from python.org and try again.
+
+5. Install VS Code and GitHub Copilot
+-------------------------------------
+1) Download and install VS Code from https://code.visualstudio.com/.
+2) Start VS Code, open the Extensions view using Ctrl+Shift+X, and search for
+   "Python" by Microsoft. Install it.
+3) In the Extensions view, search for "GitHub Copilot" and install the extension
+   published by GitHub.
+4) Sign in to GitHub when VS Code asks. Copilot is optional for running this
+   project; it can help explain code but is not required by the application.
+
+6. Open the project folder
+--------------------------
+In VS Code, choose File > Open Folder, then select the
+Predictive_Maintenance_Dashboard folder. Open a terminal with Terminal > New
+Terminal. Confirm that the terminal is inside the project folder:
+
+   Get-Location
+   Get-ChildItem
+
+The file list should include app.py, requirements.txt, and the src folder. If
+not, change into the project folder with `cd` followed by its full path.
+
+7. Create a Python virtual environment
+--------------------------------------
+In the VS Code PowerShell terminal, run these commands from the project folder:
+
+   py -3.11 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+
+The prompt should now begin with `(.venv)`. If PowerShell says script execution
+is disabled, either use the Command Prompt activation command below, or allow
+local scripts for your Windows user:
+
+   Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
+Then answer `Y`, close and reopen the terminal, and activate again. Changing
+this setting is optional; Command Prompt users can instead run:
+
+   .venv\Scripts\activate.bat
+
+8. Install required libraries
+-----------------------------
+With `(.venv)` active, run:
+
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt
+
+This installs Streamlit, Pandas, NumPy, scikit-learn, Matplotlib, Plotly,
+Joblib, and Pytest. The installation can take a few minutes.
+
+9. Download the NASA dataset
+---------------------------
+Try the automatic downloader first:
+
+   python scripts\download_dataset.py
+
+It creates data\raw and data\processed, then attempts to download the official
+NASA archive and extract the three required FD001 files. If automatic download
+fails, use the official NASA Prognostics Data Repository page:
+
+   https://ti.arc.nasa.gov/tech/dash/groups/pcoe/prognostic-data-repository/
+
+Download CMAPSSData.zip, open it in File Explorer, and copy these files into
+the project's data\raw folder:
+
+   train_FD001.txt
+   test_FD001.txt
+   RUL_FD001.txt
+
+The files must be directly inside data\raw, not left inside another folder.
+You can check the folder from PowerShell with:
+
+   Get-ChildItem .\data\raw
+
+The project does not silently substitute synthetic data. The dashboard offers
+an explicitly labelled synthetic demo option in its sidebar if the NASA files
+cannot be obtained.
+
+10. Train and compare the models
+-------------------------------
+From the project folder with the virtual environment active, run:
+
+   python -m src.train_model
+
+The command loads NASA data, creates an engine-level validation split, compares
+the three regressors at repeatable 50%, 70%, and 90% life snapshots on held-out
+engines, and selects the model with the lowest validation MAE (RMSE breaks a
+tie). It retrains that model on all training engines and evaluates the test
+engines. It saves:
+
+   models\best_model.joblib
+   outputs\model_comparison.csv
+   outputs\evaluation_results.csv
+
+The CSV files are filled with measured results from your run. The project does
+not include invented accuracy values. MAE and RMSE are measured in cycles; R2
+is the coefficient-of-determination score.
+
+If NASA data is unavailable, you may train a clearly synthetic example with:
+
+   python -m src.train_model --demo-data
+
+The demo model is saved separately as models\demo_model.joblib, with its CSV
+results in outputs\demo. It does not replace the NASA model or NASA result CSVs.
+The dashboard's demo checkbox also creates its model in memory and labels all
+displayed data synthetic.
+
+11. Start the dashboard
+-----------------------
+After training on NASA data, run:
+
+   streamlit run app.py
+
+Streamlit prints a local address, usually http://localhost:8501, and may open
+your default browser automatically. If it does not, copy that address into a
+browser. Keep the terminal open while using the dashboard.
+
+12. Use the dashboard sections
+------------------------------
+- Home Dashboard: see the monitored engine count, health-category counts,
+  average predicted RUL, fleet chart, and engines with the lowest predictions.
+- Engine Selection: choose an engine and cycle, view the predicted remaining
+  cycles and status, and inspect one sensor's history.
+- Sensor Monitoring: choose a sensor group and individual reading to plot its
+  values over the selected engine's cycles.
+- Maintenance Alerts: adjust the healthy and critical thresholds in the
+  sidebar, then review engines in the warning or critical ranges and example
+  suggested actions.
+- Engine Comparison: select several engines to compare predicted RUL and rank
+  their current estimates.
+- Model Performance: review validation metrics, the selected model, and test
+  evaluation results generated by training.
+- Maintenance Insights: compare recent sensor averages with a previous window.
+  A trend is only an observation and does not establish a component fault.
+
+Thresholds are configurable classroom examples. They are not approved limits.
+RUL is a model estimate, not a maintenance clearance or component diagnosis.
+
+13. Run the tests
+-----------------
+With the virtual environment active, run:
+
+   python -m pytest -q
+
+14. Common errors and solutions
+-------------------------------
+- `py` is not recognized: install Python from python.org, select the PATH
+  option, then reopen VS Code and its terminal.
+- `No module named ...`: activate `.venv` and run `pip install -r requirements.txt`
+  again. Confirm the terminal prompt shows `(.venv)`.
+- PowerShell will not activate `.venv`: use the Command Prompt command
+  `.venv\Scripts\activate.bat`, or follow the optional execution-policy steps
+  in section 7.
+- Dataset files are missing: run the downloader again or manually extract all
+  three exact FD001 filenames directly into `data\raw`.
+- NASA download fails: NASA may be temporarily unavailable or block an
+  automated request. Download CMAPSSData.zip from the official source in
+  section 9 and extract the required files yourself.
+- Model file is missing: run `python -m src.train_model` successfully before
+  starting the dashboard. For a clearly synthetic run, enable demo mode in the
+  dashboard sidebar instead.
+- Port 8501 is busy: start Streamlit on another port with
+  `streamlit run app.py --server.port 8502`, then open http://localhost:8502.
+- Browser does not open: manually open the `Local URL` printed in the terminal.
+- Training appears slow: Random Forest trains multiple trees. Wait for the
+  completion message; do not close the terminal during training.
+- Pytest is not found: activate `.venv` and run `pip install -r requirements.txt`.
+
+15. Stop the application
+------------------------
+Click the terminal running Streamlit, then press Ctrl+C once. You can close the
+terminal after Streamlit has stopped.
+
+16. Project conclusion
+----------------------
+You have practiced the core steps of a small data science project: loading
+research data, building features, validating by engine, comparing models,
+recording metrics, and presenting predictions interactively. Treat every output
+as an educational estimate and never as an aviation safety decision.
